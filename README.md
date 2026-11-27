@@ -5,13 +5,13 @@
 Spot the stations you still need for an award while you run FT8/FT4 in WSJT-X.
 
 award-hunter listens to WSJT-X's UDP feed and checks each decoded callsign against your
-needed lists: US states (WAS), the 2026 ARRL **America250 WAS** event with its weekly
-W1AW/n schedule, grid squares, and DXCC entities. Stations you need are:
+needed lists: the 2026 ARRL **America250 WAS** event with its weekly W1AW/n schedule, and,
+from your LoTW confirmations, **DXCC, WAS, WAZ, WPX and VUCC** (each per band too). It also
+watches for callsigns you pick. Stations you need are:
 
-- **highlighted in WSJT-X's Band Activity window.** Dark blue with white text means the
-  station uploaded to LoTW in the last year, so a contact will probably confirm. Light blue
-  with black text means it hasn't. Blue is the default because WSJT-X already uses magenta
-  for its own coloring. You can change the colors.
+- **highlighted in WSJT-X's Band Activity window**, in colors chosen to stay clear of WSJT-X's
+  own (see [Colors](#colors)). A dark shade means the station uploaded to LoTW in the last 6
+  months, so a contact will probably confirm; a light shade means it hasn't.
 - **listed in a browser page** (`http://127.0.0.1:8073`), along with a per-band table from
   PSK Reporter showing which band is bringing needed stations into your grid right now;
 - **pushed to you** if you want: a desktop notification, and/or a phone alert through
@@ -102,13 +102,27 @@ browser.
   count. Re-import now and then; new confirmations are added to what's on file.
 - **DXCC, WAS, WAZ, WPX:** a unit (entity, state, CQ zone, prefix) is needed until it's
   confirmed on LoTW: **deep orange**. One confirmed on other bands but not the band you're on
-  is a new band slot: **brown**. Like America250, each color has a dark shade for stations that
-  uploaded to LoTW in the last 6 months and a light shade (pale teal, salmon, pale tan) for the rest. Each card switches between units + band slots, new units
+  is a new band slot: **brown**. Each card switches between units + band slots, new units
   only, or off. Without an import, a unit stays needed until it's in your log.
 - **VUCC:** per band, 6 m and up: a grid is needed on a band until it's confirmed there.
 - A call you've already logged on the current band isn't highlighted again on that band. When
   a station is needed for several awards, the page lists all of them.
 - Click a card's title to collapse it.
+
+### Colors
+
+When a station is needed for several things, the highest one in this table sets its color.
+
+| highlight | recent LoTW user | not a LoTW user |
+|---|---|---|
+| Alert calls | red `#FF0000`, white text (no light shade) | same |
+| Watch list | teal `#00695C`, white text | pale teal `#80CBC4` |
+| New for an award (entity, state, zone, prefix, grid) | deep orange `#E65100`, white text | salmon `#FFAB91` |
+| America250 needed state | dark blue `#0D47A1`, white text | light blue `#90CAF9` |
+| New band slot | brown `#8D6E63`, white text | pale tan `#D7CCC8` |
+
+They avoid WSJT-X's default decode colors (CQ green, CQ-zone amber, DXCC magenta, grid
+orange) so you can tell award-hunter's highlight from WSJT-X's own.
 
 US stations get their CQ zone from their FCC state (zones 3, 4, 5), not from cty.dat, which
 puts the whole country in zone 5.
@@ -144,14 +158,18 @@ enabled = true
 [awards.watch]
 enabled = true        # on by default; the list is edited in the page
 
+[awards.alerts]
+enabled = true
+file = "~/.config/ntfy/calls.env"   # any file with a CALLS="K1ABC W2XYZ" line
+exclude_files = []                  # files whose first column lists calls to leave out
+
 [awards.lotw_was]     # also: [awards.waz], [awards.wpx], [awards.vucc]
 enabled = true
 ```
 
-Watch-list and award colors are `watch_bg`/`watch_fg`, `new_bg`/`new_fg` and
-`slot_bg`/`slot_fg` under `[highlight]`. The defaults stay clear of WSJT-X's own decode
-colors. To share the watch list or DXCC confirmations with
-another tool, set `file` under `[awards.watch]`, or `confirmed_file` and `mode_file` under
+The colors are `alert_bg`/`alert_fg`, `watch_bg`/`watch_fg`, `new_bg`/`new_fg` and
+`slot_bg`/`slot_fg` under `[highlight]`, with the light shades in `watch_other_bg`,
+`new_other_bg` and so on. To share the watch list or DXCC confirmations with another tool, set `file` under `[awards.watch]`, or `confirmed_file` and `mode_file` under
 `[awards.dxcc]`. The watch file has one callsign per line.
 
 Your callsign and grid come from WSJT-X (My Call / My Grid) unless you set them under
@@ -159,8 +177,9 @@ Your callsign and grid come from WSJT-X (My Call / My Grid) unless you set them 
 callsign in the header). A value saved there overrides both, and "Use WSJT-X / config file"
 undoes it.
 
-Changes made in the browser page (ticked states, credits, schedule) are saved to
-`~/.local/state/award-hunter/state.json`. award-hunter never rewrites your config file.
+Changes made in the browser page (ticked states, credits, schedule, watch list, highlight
+modes) are saved to `~/.local/state/award-hunter/state.json`, and imported LoTW
+confirmations to `lotw-confirmed.json` next to it. award-hunter never rewrites your config file.
 
 ### Reaching the page from another device
 
@@ -206,8 +225,10 @@ the `award_hunter.plugins` entry point. `DESIGN.md` covers the architecture.
 - Callsign→state comes from the licensee's mailing address in the FCC database, not from
   where the station is operating. A portable or mobile station may count for a different
   state.
-- "LoTW user" means the station uploaded to LoTW within `lotw_days` (183 days, about 6 months, by default). It
-  doesn't guarantee your QSO will be confirmed.
+- "LoTW user" means the station uploaded to LoTW within `lotw_days` (183 days, about 6
+  months, by default). It doesn't guarantee your QSO will be confirmed.
+- award-hunter never asks for your LoTW password. You download the report from LoTW yourself
+  and import the file.
 - PSK Reporter is a free community service. award-hunter queries it at most every 5
   minutes, backs off on errors, and stops querying while you're not decoding. Please keep it
   that way.

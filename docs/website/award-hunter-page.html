@@ -7,9 +7,8 @@
 
 <div style="background:linear-gradient(135deg,#0b1a33 0%,#0D47A1 100%);color:#fff;border-radius:16px;padding:40px 32px;margin-bottom:36px;box-shadow:0 10px 30px rgba(13,71,161,.25);">
   <p style="margin:0 0 8px;font-size:.85em;letter-spacing:.12em;text-transform:uppercase;opacity:.8;">Free &amp; open source · Linux · GPL-3.0</p>
-  <p style="margin:0 0 14px;font-size:2em;line-height:1.2;font-weight:600;">Never miss a needed state again.</p>
-  <p style="margin:0 0 24px;font-size:1.1em;line-height:1.6;opacity:.92;max-width:680px;">award-hunter watches what WSJT-X decodes and colors the stations you still need for
-  <strong>America250 WAS</strong>, Worked All States, grid squares and DXCC, right in WSJT-X's Band Activity window. A browser dashboard shows what's needed, which W1AW/n is on this week, and which band is open to the states you're missing.</p>
+  <p style="margin:0 0 14px;font-size:2em;line-height:1.2;font-weight:600;">Never miss a needed station again.</p>
+  <p style="margin:0 0 24px;font-size:1.1em;line-height:1.6;opacity:.92;max-width:680px;">award-hunter watches what WSJT-X decodes and colors the stations you still need, right in WSJT-X's Band Activity window: <strong>America250 WAS</strong>, plus <strong>DXCC, WAS, WAZ, WPX and VUCC</strong> straight from your LoTW confirmations, band slots included. Add the callsigns you're always hunting and they light up too. A browser dashboard shows what's needed, which W1AW/n is on this week, and which band is open to what you're missing.</p>
   <p style="margin:0;">
     <a href="https://github.com/KZ4IW/award-hunter" style="display:inline-block;background:#fff;color:#0D47A1;padding:12px 22px;border-radius:8px;font-weight:600;text-decoration:none;margin:0 10px 10px 0;">View on GitHub</a>
     <a href="#get-it" style="display:inline-block;border:2px solid rgba(255,255,255,.7);color:#fff;padding:10px 20px;border-radius:8px;font-weight:600;text-decoration:none;margin:0 10px 10px 0;">Install it</a>
@@ -26,7 +25,15 @@
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:18px 0 40px;">
   <div style="background:rgba(255,255,255,.55);border-left:4px solid #0D47A1;border-radius:10px;padding:18px 20px;">
     <p style="margin:0 0 6px;font-weight:600;">🎯 Highlights in WSJT-X</p>
-    <p style="margin:0;font-size:.95em;line-height:1.55;">Needed stations turn blue in Band Activity. Dark blue = LoTW user, light blue = not. Blue, because WSJT-X already uses magenta.</p>
+    <p style="margin:0;font-size:.95em;line-height:1.55;">Needed stations get their own colors in Band Activity, picked to stay clear of WSJT-X's green, amber and magenta. A dark shade means the station uploaded to LoTW in the last 6 months; a light shade means it hasn't.</p>
+  </div>
+  <div style="background:rgba(255,255,255,.55);border-left:4px solid #E65100;border-radius:10px;padding:18px 20px;">
+    <p style="margin:0 0 6px;font-weight:600;">🏆 DXCC, WAS, WAZ, WPX, VUCC</p>
+    <p style="margin:0;font-size:.95em;line-height:1.55;">Import your LoTW report once and every award counts from it: new entities, states, zones and prefixes in deep orange, new band slots in brown, VUCC grids per band on 6&nbsp;m and up. No LoTW password needed.</p>
+  </div>
+  <div style="background:rgba(255,255,255,.55);border-left:4px solid #00695C;border-radius:10px;padding:18px 20px;">
+    <p style="margin:0 0 6px;font-weight:600;">👀 Watch list &amp; alert calls</p>
+    <p style="margin:0;font-size:.95em;line-height:1.55;">Type in friends, club members or a rare one and they show teal until you remove them. Calls on your push-alert list show red, the same red as WSJT-X's Enable Tx button.</p>
   </div>
   <div style="background:rgba(255,255,255,.55);border-left:4px solid #0D47A1;border-radius:10px;padding:18px 20px;">
     <p style="margin:0 0 6px;font-weight:600;">🇺🇸 America250 aware</p>
@@ -48,6 +55,21 @@
     <p style="margin:0 0 6px;font-weight:600;">🤝 Works with GridTracker</p>
     <p style="margin:0;font-size:.95em;line-height:1.55;">Both programs listen to WSJT-X's multicast UDP feed at the same time, with no relay setup.</p>
   </div>
+</div>
+
+<h3>Colors at a glance</h3>
+<p style="margin:6px 0 12px;">When a station is needed for more than one thing, the highest row wins. Every color can be changed in the config file.</p>
+<div style="overflow-x:auto;margin:0 0 40px;">
+<table style="border-collapse:collapse;width:100%;font-size:.95em;">
+  <thead><tr><th style="text-align:left;padding:8px 10px;border-bottom:2px solid rgba(0,0,0,.15);">Highlight</th><th style="text-align:left;padding:8px 10px;border-bottom:2px solid rgba(0,0,0,.15);">LoTW user</th><th style="text-align:left;padding:8px 10px;border-bottom:2px solid rgba(0,0,0,.15);">Not on LoTW</th></tr></thead>
+  <tbody>
+    <tr><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);">Alert calls</td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#FF0000;color:#fff;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">K1ABC</span></td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#FF0000;color:#fff;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">K1ABC</span></td></tr>
+    <tr><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);">Watch list</td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#00695C;color:#fff;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">W2XYZ</span></td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#80CBC4;color:#000;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">W2XYZ</span></td></tr>
+    <tr><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);">New entity, state, zone, prefix or grid</td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#E65100;color:#fff;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">JA1ABC</span></td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#FFAB91;color:#000;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">JA1ABC</span></td></tr>
+    <tr><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);">America250 needed state</td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#0D47A1;color:#fff;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">W1AW/5</span></td><td style="padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);"><span style="background:#90CAF9;color:#000;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">K0ABC</span></td></tr>
+    <tr><td style="padding:8px 10px;">New band slot</td><td style="padding:8px 10px;"><span style="background:#8D6E63;color:#fff;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">DL1ABC</span></td><td style="padding:8px 10px;"><span style="background:#D7CCC8;color:#000;padding:2px 8px;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;">DL1ABC</span></td></tr>
+  </tbody>
+</table>
 </div>
 
 <h3>A closer look</h3>
@@ -81,7 +103,7 @@ interface, and open <code>http://127.0.0.1:8073</code> in a browser on the same 
 </div>
 
 <p style="font-size:.8em;opacity:.7;line-height:1.6;">Screenshots show simulated decodes. award-hunter uses public data from the FCC ULS database, the ARRL LoTW user list and
-PSK Reporter. It is not affiliated with or endorsed by the ARRL. America250 is an ARRL event.</p>
+PSK Reporter, plus the LoTW report you download and import yourself. It is not affiliated with or endorsed by the ARRL. America250 is an ARRL event.</p>
 
 </div>
 <!-- /wp:html -->

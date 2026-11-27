@@ -4,7 +4,7 @@
 
 award-hunter watches what WSJT-X decodes, works out which stations would give you
 something you still need for an award (a US state, a W1AW/n America250 station, a grid,
-a DXCC entity, …), and makes those stations stand out: highlighted in WSJT-X's Band
+a DXCC entity, a CQ zone, a WPX prefix, a band slot, …) or is a call you asked to watch, and makes those stations stand out: highlighted in WSJT-X's Band
 Activity window, listed in a browser UI, and optionally pushed to your desktop or phone.
 It also asks PSK Reporter which band is bringing needed stations into your area right now.
 
@@ -63,11 +63,15 @@ log_dir = "~/.local/share/WSJT-X"   # ALL.TXT and wsjtx_log.adi
 
 [highlight]
 enabled = true
-lotw_bg = "#0D47A1"      # LoTW user: dark blue, white text
+lotw_bg = "#0D47A1"      # America250 / WAS, LoTW user: dark blue, white text
 lotw_fg = "#FFFFFF"
 other_bg = "#90CAF9"     # not a recent LoTW user: light blue, black text
 other_fg = "#000000"
-lotw_days = 365          # "LoTW user" = uploaded within this many days
+alert_bg = "#FF0000"     # alert calls (WSJT-X's Enable Tx red), white text
+watch_bg = "#00695C"     # watch list: teal          (watch_other_bg = "#80CBC4" for non-LoTW)
+new_bg = "#E65100"       # new for an award          (new_other_bg = "#FFAB91")
+slot_bg = "#8D6E63"      # new band slot: brown      (slot_other_bg = "#D7CCC8")
+lotw_days = 183          # "LoTW user" = uploaded within this many days (about 6 months)
 resend_seconds = 300
 
 [notify]
@@ -96,8 +100,22 @@ since = "1900-01-01"
 enabled = false
 watch = ["EM77", "DN83"] # empty = every grid not yet in your log
 
-[awards.dxcc]
+[awards.dxcc]            # also lotw_was, waz, wpx, vucc: counted from imported LoTW confirmations
 enabled = false
+mode_file = ""           # optional shared file holding the mode: both | entity | off
+confirmed_file = ""      # optional JSON summary of confirmed entities/slots for other tools
+
+[awards.watch]
+enabled = true
+file = ""                # optional shared one-call-per-line file
+
+[awards.alerts]
+enabled = false
+file = ""                # env file with a CALLS="..." line, e.g. a push-alert script's list
+exclude_files = []       # first column of these files is left out (temporary auto-adds)
+
+[lotw]
+confirmed_file = ""      # default: <state dir>/lotw-confirmed.json
 ```
 
 **Config vs state.** The TOML file is what the user writes. Things the UI changes (ticked
@@ -124,10 +142,14 @@ class Award:
 
 `Station` carries what the decode tells us plus lookups: `call` (as printed), `base`
 (portable/prefix stripped), `state` (FCC), `lotw` (bool), `grid` (from a CQ or reply, if
-any), `dxcc` (from cty.dat), `band`, `mode`, `snr`, `message`, `is_cq`.
+any), `dxcc` (from cty.dat), `cqz` (FCC state for US calls, else cty.dat), `pfx` (WPX
+prefix), `band`, `mode`, `snr`, `message`, `is_cq`.
 
-`Need` is `(award, label, reason, priority)`, e.g. `("america250", "KS", "needed state", 60)`.
-The engine asks every enabled plugin, keeps the highest-priority need, and drops anything
+`Need` is `(priority, award, label, reason, color)`, e.g. `(60, "america250", "KS", "needed
+state", "")`. `color` picks a `[highlight]` kind: `alert`, `watch`, `new`, `slot`, or `""` for
+the America250 blues; each kind has a LoTW-user shade and a lighter one. The engine asks every
+enabled plugin, keeps the highest-priority need (joining the reasons of all of them for the
+page), and drops anything
 already worked for that award (from the ADIF watcher, per-award `since` date, and the live
 QSO Logged message so a station stops being highlighted the moment you log it).
 
@@ -138,8 +160,25 @@ Built-in plugins:
 | `was` | FCC state of a US call is unticked on your list | FCC ULS |
 | `america250` | as `was`, plus the W1AW/n station scheduled this week (Wed 0000z–Tue 2359z) for a still-needed state; award-page credits paste imports the list; W1AW QSOs in the log mark the state worked-awaiting-credit | bundled 2026 schedule, PDF import |
 | `grids` | a CQ carries a 4-char grid on your watch list, or not yet in your log | ADIF `GRIDSQUARE` |
-| `dxcc` | prefix resolves (cty.dat) to an entity not in your log | WSJT-X's `cty.dat` |
+| `alerts` (110) | call is on a push-alert `CALLS=` list (minus `exclude_files`) | env file |
+| `watch` (100) | call is on the watch list | state.json or shared file |
+| `dxcc` (70 / 35) | entity not confirmed on LoTW / not on this band (*slots*) | cty.dat + LoTW import |
+| `waz` (65 / 33) | CQ zone not confirmed / not on this band | as above |
+| `lotw_was` (55 / 32) | state not confirmed / not on this band | FCC ULS + LoTW import |
+| `vucc` (50) | 4-char grid not confirmed on this band (6 m and up) | LoTW import |
+| `wpx` (45 / 30) | prefix not confirmed / not on this band | LoTW import |
 | `pota` *(planned)* | a park you haven't hunted is spotted on pota.app and that activator is decoded | pota.app spots API |
+
+The five LoTW awards share `plugins/slots.py` (`SlotAward`): with confirmations imported, a
+unit is needed until it is confirmed, and in `both` mode a unit confirmed elsewhere but not on
+the current band is a band slot. Without an import they fall back to "not in your log". A call
+already logged on the current band is never highlighted again on that band.
+
+**LoTW confirmations** (`lotw.py`). The user downloads LoTW's "Download Report" (with QSL
+details) or a QRZ ADIF and imports it in the page (`POST /api/lotw/import`). Only LoTW
+confirmations count (`QSL_RCVD=Y` in a LoTW report, `LOTW_QSL_RCVD=Y` elsewhere). Each QSO is
+reduced to call, band, mode, date, entity, state, CQ zone, grid and prefix and merged into
+`lotw-confirmed.json`. No LoTW password is ever stored or asked for.
 
 Adding a plugin = one module in `award_hunter/plugins/` and an entry point
 (`award_hunter.plugins`) so third-party packages can ship more.
@@ -177,7 +216,9 @@ QColor, `highlight_last` bool. QColor on the wire: `i8 spec, u16 alpha, u16 r, u
 u16 pad` with spec 1 = RGB and 8-bit values scaled ×257. An *invalid* color (spec 0) clears
 the highlight for that call. Defaults are blue because WSJT-X already uses magenta/pink for
 its own "new" coloring: dark blue (white text) = recent LoTW user, light blue (black text) =
-not. Colors are configurable. Bookkeeping: re-send at most every `resend_seconds`; clear
+not. The other kinds (alert red, watch teal, new deep orange, slot brown) follow the same
+dark/light rule and avoid WSJT-X's CQ green, CQ-zone amber and grid orange. Colors are
+configurable. Bookkeeping: re-send at most every `resend_seconds`; clear
 when worked, when the needed list changes, and forget everything on WSJT-X Clear/restart
 (new source address or instance id).
 
@@ -228,11 +269,15 @@ Polls `GET /api/status` every 3 s. Panels:
 - **Heard now:** needed stations decoded in the last 15 min — call, award/state, LoTW,
   band, SNR, last message, age. Same colors as the WSJT-X highlight.
 - **Bands:** PSK Reporter per-band table (score, stations, heard-by), your band marked.
+- **Alert calls / Watch list:** the red push-alert calls (read-only) and the editable watch list.
+- **LoTW confirmations:** import a report; counts per award.
+- **DXCC / WAS / WAZ / WPX / VUCC:** confirmed totals, per-band counts, mode buttons.
+- Every award card collapses (remembered per browser).
 - **Needed list:** the state grid — click to tick/untick; "Paste award credits" box; worked-
   awaiting-credit list; W1AW this week; schedule PDF upload (America250).
 - **Status:** WSJT-X connected?, band/mode, data file ages, last PSK query, log.
 
-API: `GET /api/status`, `POST /api/awards/<key>/<action>` (JSON). POSTs require
+API: `GET /api/status`, `POST /api/awards/<key>/<action>`, `POST /api/lotw/import` (JSON). POSTs require
 `Content-Type: application/json` (blocks cross-site form posts) and, when `bind` is not a
 loopback address, a token from `[web] token_file` sent as `Authorization: Bearer`. The UI
 is read/write for your own needed list only; it cannot transmit.
@@ -257,6 +302,6 @@ daemon on an ephemeral port and asserts it receives the right Highlight Callsign
 
 ## 11. Not in the MVP
 
-POTA plugin, DXCC/grid "new on this band" granularity, HamAlert/telnet cluster input, `.deb`,
-per-band/per-mode award tracking, LoTW confirmation download (would need the user's LoTW
-password — deliberately left out).
+POTA plugin, HamAlert/telnet cluster input, `.deb`, per-mode award tracking (band slots are
+done; modes are not), automatic LoTW download (would need the user's LoTW password —
+deliberately left out; the user imports the report file instead).
