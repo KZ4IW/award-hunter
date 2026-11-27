@@ -91,6 +91,10 @@ browser.
   other worked-not-credited states dashed with a click. The W1AW/n stations on the air this
   week for states you need are listed. The 2026 schedule is built in; **W1AW schedule** lets
   you import a newer ARRL PDF.
+- **Alert calls:** point `[awards.alerts] file` at a shell env file with a `CALLS="..."` line
+  (for example the list a push-alert script uses). Those calls are highlighted **red**
+  (WSJT-X's Enable Tx color), ahead of everything. `exclude_files` leaves out calls listed in
+  other files, such as temporary auto-added spots. Off by default.
 - **Watch list:** add callsigns you always want highlighted (friends, club members, rare
   stations). They show teal, ahead of every award, until you remove them.
 - **LoTW confirmations:** choose a LoTW "Download Report" file (with QSL details) or a QRZ

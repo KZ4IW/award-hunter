@@ -26,6 +26,7 @@ DEFAULTS = {
                   "other_fg": "#000000",
                   # Picked to stay clear of WSJT-X's own decode colors (CQ green, CQ-zone amber, DXCC magenta).
                   # Each kind has a dark shade for recent LoTW users and a light one for everyone else.
+                  "alert_bg": "#FF0000", "alert_fg": "#FFFFFF",      # alert calls: WSJT-X Enable Tx red
                   "watch_bg": "#00695C", "watch_fg": "#FFFFFF",      # watch list: deep teal
                   "watch_other_bg": "#80CBC4", "watch_other_fg": "#000000",
                   "new_bg": "#E65100", "new_fg": "#FFFFFF",          # new for an award: deep orange
@@ -44,6 +45,7 @@ DEFAULTS = {
                "grids": {"enabled": False, "watch": []},
                "dxcc": {"enabled": False, "confirmed_file": "", "mode_file": ""},
                "watch": {"enabled": True, "file": ""},
+               "alerts": {"enabled": False, "file": "", "exclude_files": []},
                "lotw_was": {"enabled": False, "mode_file": ""}, "waz": {"enabled": False, "mode_file": ""},
                "wpx": {"enabled": False, "mode_file": ""}, "vucc": {"enabled": False, "mode_file": ""}},
     "lotw": {"confirmed_file": ""},     # default: <state dir>/lotw-confirmed.json
@@ -94,6 +96,11 @@ enabled = false        # new entities; import LoTW confirmations in the page for
 
 [awards.watch]
 enabled = true         # callsigns you add in the page are always highlighted (deep teal)
+
+[awards.alerts]
+enabled = false        # calls from a CALLS="..." env file (e.g. a push-alert list), in red
+file = ""
+exclude_files = []     # files whose first column lists calls to leave out
 
 # These count LoTW confirmations you import in the page (LoTW confirmations card).
 [awards.lotw_was]

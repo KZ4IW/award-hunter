@@ -26,7 +26,7 @@ class Need:
     label: str = field(compare=False)       # e.g. "KS", "W1AW/0 NE", "EM77", "Japan"
     reason: str = field(compare=False)      # human text
     force_lotw: bool = field(default=False, compare=False)
-    color: str = field(default="", compare=False)  # "" = LoTW-based blue; or a [highlight] kind: watch/new/slot
+    color: str = field(default="", compare=False)  # "" = LoTW-based blue; or a [highlight] kind: alert/watch/new/slot
 
 
 @dataclass
@@ -75,7 +75,8 @@ def registry():
     from .grids import Grids
     from .slots import DXCC, VUCC, WAZ, WPX, LotwWAS
     from .watch import Watch
-    reg = {c.key: c for c in (America250, WAS, Grids, DXCC, Watch, LotwWAS, WAZ, WPX, VUCC)}
+    from .alerts import AlertCalls
+    reg = {c.key: c for c in (America250, WAS, Grids, DXCC, AlertCalls, Watch, LotwWAS, WAZ, WPX, VUCC)}
     try:                                       # third-party plugins
         from importlib.metadata import entry_points
         for ep in entry_points(group="award_hunter.plugins"):

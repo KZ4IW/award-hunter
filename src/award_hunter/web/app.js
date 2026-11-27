@@ -168,6 +168,7 @@ function buildAward(key, a) {
   const p = $("#award-tpl").content.firstElementChild.cloneNode(true);
   $("#awards").append(p);
   if (a.kind === "watch") buildWatch(key, p);
+  if (a.kind === "alerts") $(".summary", p).after(el("div", null, "watchlist"));
   if (a.kind === "slots") buildSlots(key, p, a);
   if (a.kind !== "states") {
     for (const sel of [".states", ".hint", ".credits", ".schedule", ".w1aw"]) $(sel, p).remove();
@@ -242,6 +243,16 @@ function renderAward(key, a) {
         tr.append(el("td", u.state), el("td", u.call), el("td", `${u.start} – ${u.end}${u.on_now ? " (on now)" : ""}`));
         up.append(tr);
       }
+    }
+  } else if (a.kind === "alerts") {
+    summary = a.items.length ? `${a.items.length} calls from your push-alert list. Highlighted red, ahead of everything.`
+      : "No alert calls found" + (a.file ? " in " + a.file : "") + ".";
+    const list = $(".watchlist", p);
+    const sig = a.items.join(" ") + "|" + (colors ? colors.alert_bg : "");
+    if (list.dataset.sig !== sig) {
+      list.dataset.sig = sig;
+      list.replaceChildren(...a.items.map((c) => callChip(c, true, "alert")));
+      if (a.items.length) list.append(el("span", " Change the list with potalert-add / potalert-remove.", "muted"));
     }
   } else if (a.kind === "watch") {
     summary = a.items.length ? `${a.items.length} watched. Always highlighted while you hear them.`

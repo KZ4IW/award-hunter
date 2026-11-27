@@ -40,7 +40,7 @@ class Highlighter:
         self.other = (wsjtx.parse_color(h["other_bg"]), wsjtx.parse_color(h["other_fg"]))
         pc = wsjtx.parse_color
         self.kinds = {}             # kind -> (colors for a recent LoTW user, colors for anyone else)
-        for k in ("watch", "new", "slot"):
+        for k in ("alert", "watch", "new", "slot"):
             if f"{k}_bg" in h:
                 dark = (pc(h[f"{k}_bg"]), pc(h[f"{k}_fg"]))
                 light = (pc(h[f"{k}_other_bg"]), pc(h[f"{k}_other_fg"])) if f"{k}_other_bg" in h else dark

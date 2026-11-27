@@ -236,6 +236,19 @@ class OtherAwards(unittest.TestCase):
         with open(f) as fh:
             self.assertEqual(fh.read(), "K8MRD\nW3PHP\n")
 
+    def test_alert_calls(self):
+        d = tempfile.mkdtemp()
+        env, auto = os.path.join(d, "calls.env"), os.path.join(d, "auto.tsv")
+        write(env, '# comment\nCALLS="KB9VBR K8MRD W7JDB"\n')
+        write(auto, "W7JDB\t1764200000\n")
+        app = make_app(None, "<call:6>JA1ABC<band:3>20m<eor>", alerts={"file": env, "exclude_files": [auto]},
+                       watch={"file": ""})
+        app.action("watch", "add", {"calls": "K8MRD"})
+        n = app.engine.classify(app.engine.station("K8MRD/P", band="20m"))
+        self.assertEqual((n.award, n.color, n.priority), ("alerts", "alert", 110))    # beats the watch list
+        self.assertIsNone(app.engine.classify(app.engine.station("W7JDB")))           # auto-added, left out
+        self.assertEqual(app.engine.hl.colors(False, "alert")[0], app.engine.hl.colors(True, "alert")[0])
+
     def test_cty_wae_and_kg4(self):
         c = cty()
         self.assertEqual(c.lookup("IT9ABC"), "Italy")             # Sicily is WAE-only: counts as Italy
