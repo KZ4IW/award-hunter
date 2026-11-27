@@ -4,7 +4,7 @@ import time
 from collections import deque
 
 from . import wsjtx
-from .callsign import GRID4_RE, is_us, split_call
+from .callsign import GRID4_RE, STATE_CQZ, is_us, split_call, wpx_prefix
 from .data import lotw_cutoff
 from .plugins import Station
 
@@ -38,10 +38,19 @@ class Highlighter:
         self.enabled = h["enabled"]
         self.lotw = (wsjtx.parse_color(h["lotw_bg"]), wsjtx.parse_color(h["lotw_fg"]))
         self.other = (wsjtx.parse_color(h["other_bg"]), wsjtx.parse_color(h["other_fg"]))
+        pc = wsjtx.parse_color
+        self.kinds = {}             # kind -> (colors for a recent LoTW user, colors for anyone else)
+        for k in ("watch", "new", "slot"):
+            if f"{k}_bg" in h:
+                dark = (pc(h[f"{k}_bg"]), pc(h[f"{k}_fg"]))
+                light = (pc(h[f"{k}_other_bg"]), pc(h[f"{k}_other_fg"])) if f"{k}_other_bg" in h else dark
+                self.kinds[k] = (dark, light)
         self.resend = h["resend_seconds"]
         self.sent = {}             # call token -> (monotonic time, colors)
 
-    def colors(self, lotw):
+    def colors(self, lotw, kind=""):
+        if kind in self.kinds:
+            return self.kinds[kind][0 if lotw else 1]
         return self.lotw if lotw else self.other
 
     def want(self, call, colors, now):
@@ -81,19 +90,28 @@ class Engine:
         state = self.lk.states.get(base, "") if is_us(base) else ""
         lotw = self.lk.lotw.get(base, "") >= self.cutoff
         dxcc = self.lk.cty.lookup(call) if self.lk.cty else ""
+        cqz = STATE_CQZ.get(state) or (self.lk.cty.cq_zone(call) if self.lk.cty else 0)
         return Station(call=call, base=base, state=state, lotw=lotw, grid=grid, dxcc=dxcc or "",
-                       band=band, mode=mode, snr=snr, message=message, is_cq=cq)
+                       cqz=cqz, pfx=wpx_prefix(call) or "", band=band, mode=mode, snr=snr, message=message, is_cq=cq)
 
     def classify(self, st):
-        best = None
+        """Highest-priority need; its reason also lists what other awards need this station for."""
+        needs = []
         for p in self.plugins.values():
             try:
                 n = p.classify(st)
             except Exception as e:                       # a plugin bug must not stop decoding
                 self.log(f"plugin {p.key} error: {e!r}")
                 continue
-            if n and (best is None or n.priority > best.priority):
-                best = n
+            if n:
+                needs.append(n)
+        if not needs:
+            return None
+        needs.sort(key=lambda n: -n.priority)
+        best = needs[0]
+        if len(needs) > 1:
+            from dataclasses import replace
+            best = replace(best, reason="; ".join(n.reason for n in needs))
         return best
 
     def needed_states(self):
@@ -130,7 +148,7 @@ class Engine:
                 if not need:
                     continue
                 lotw = st.lotw or need.force_lotw
-                colors = self.hl.colors(lotw)
+                colors = self.hl.colors(lotw, need.color)
                 if send and self.hl.enabled and self.hl.want(st.call, colors, now):
                     send(st.call, colors)
                 if is_sender:
@@ -181,7 +199,7 @@ class Engine:
             r = self.heard[st.call] = {"call": st.call, "first": t, "count": 0}
         r.update(award=need.award, label=need.label, reason=need.reason, lotw=lotw, band=st.band,
                  mode=st.mode, snr=st.snr, message=st.message, last=t, state=st.state, grid=st.grid,
-                 dxcc=st.dxcc)
+                 dxcc=st.dxcc, color=need.color)
         r["count"] += 1
         if first:
             self.event(f"{st.call} {need.label} ({need.reason}) on {st.band or '?'}")

@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -154,8 +155,104 @@ class OtherAwards(unittest.TestCase):
     def test_dxcc(self):
         app = make_app(None, "<call:6>JA1ABC<eor>", dxcc={})
         self.assertIsNone(app.engine.classify(app.engine.station("JE1XYZ")))
-        self.assertEqual(app.engine.classify(app.engine.station("IK2ABC")).label, "Italy")
+        self.assertEqual(app.engine.classify(app.engine.station("IK2ABC")).label, "Italy")   # no LoTW: log-based
+
+    def test_dxcc_lotw_import_and_band_slots(self):
+        app = make_app(None, "<call:6>JA1ABC<band:3>20m<eor>", dxcc={})
+        report = ("ARRL Logbook of the World Status Report\n<PROGRAMID:4>LoTW\n<eoh>\n"
+                  "<CALL:6>JA1ABC<BAND:3>20M<QSL_RCVD:1>Y<eor>\n"
+                  "<CALL:5>IK2AB<BAND:3>40M<QSL_RCVD:1>N<eor>\n")
+        r = app.import_lotw({"text": report, "name": "lotwreport.adi"})
+        self.assertIn("1 LoTW-confirmed", r["message"])
+        cls = lambda call, band: app.engine.classify(app.engine.station(call, band=band))
+        self.assertEqual((cls("IK2ABC", "40m").reason, cls("IK2ABC", "40m").color), ("entity Italy not confirmed", "new"))
+        self.assertIsNone(cls("JE1XYZ", "20m"))                        # confirmed on 20m
+        n = cls("JE1XYZ", "15m")
+        self.assertEqual((n.color, n.priority), ("slot", 35))         # confirmed entity, new band slot
+        self.assertIsNone(cls("JA1ABC", "20m"))                        # already logged on this band
+        app.action("dxcc", "mode", {"mode": "entity"})
+        self.assertIsNone(cls("JE1XYZ", "15m"))
+        app.action("dxcc", "mode", {"mode": "off"})
+        self.assertIsNone(cls("IK2ABC", "40m"))
+        with self.assertRaises(ValueError):
+            app.import_lotw({"text": "<call:4>K1AB<band:3>20m<eor>"})   # nothing confirmed
+
+    def test_qrz_download_uses_lotw_field(self):
+        app = make_app(None, "", dxcc={})
+        qrz = "QRZLogbook download\n<eoh>\n<call:5>IK2AB<band:3>20m<qsl_rcvd:1>Y<lotw_qsl_rcvd:1>N<eor>"
+        with self.assertRaises(ValueError):                             # paper/QRZ QSL is not LoTW
+            app.import_lotw({"text": qrz})
+        app.import_lotw({"text": qrz.replace("<lotw_qsl_rcvd:1>N", "<lotw_qsl_rcvd:1>Y")})
+        self.assertIsNone(app.engine.classify(app.engine.station("IK2ABC", band="20m")))
+
+    def test_dxcc_shared_files(self):
+        d = tempfile.mkdtemp()
+        conf, mode = os.path.join(d, "c.json"), os.path.join(d, "mode")
+        app = make_app(None, "", dxcc={"confirmed_file": conf, "mode_file": mode})
+        app.import_lotw({"text": "<eoh><call:6>JA1ABC<band:3>20m<lotw_qsl_rcvd:1>Y<eor>"})
+        app.action("dxcc", "mode", {"mode": "entity"})
+        with open(conf) as fh, open(mode) as fm:
+            self.assertEqual((json.load(fh)["entities"], fm.read().strip()), (["Japan"], "entity"))
+
+    def test_was_waz_wpx_vucc(self):
+        app = make_app(None, "", lotw_was={}, waz={}, wpx={}, vucc={})
+        app.lk.states.update({"W7ABC": "WA", "K4XYZ": "NC"})
+        report = ("<PROGRAMID:4>LoTW<eoh>"
+                  "<CALL:5>W7ABC<BAND:3>20M<STATE:2>WA<CQZ:1>3<QSL_RCVD:1>Y<eor>"
+                  "<CALL:6>JA1ABC<BAND:2>6M<GRIDSQUARE:6>PM95aa<CQZ:2>25<QSL_RCVD:1>Y<eor>")
+        app.import_lotw({"text": report})
+        cls = lambda call, band, grid="": app.engine.classify(app.engine.station(call, grid=grid, band=band))
+        n = cls("K4XYZ", "20m")                                      # NC: new state, zone 5, prefix K4
+        self.assertEqual((n.award, n.label, n.color), ("waz", "Zone 5", "new"))
+        self.assertIn("state NC not confirmed", n.reason)
+        self.assertIn("prefix K4 not confirmed", n.reason)
+        n = cls("W7ABC", "40m")                                      # WA, zone 3, W7 confirmed, but not on 40m
+        self.assertEqual((n.award, n.color), ("waz", "slot"))       # band slots only
+        self.assertIn("prefix W7 not confirmed on 40m", n.reason)
+        self.assertIn("state WA not confirmed on 40m", n.reason)
+        self.assertEqual(cls("JA2XYZ", "6m", "PM95").reason.count("grid"), 0)    # PM95 confirmed on 6m
+        self.assertIn("grid PM96 new on 6m", cls("JA2XYZ", "6m", "PM96").reason)
+        self.assertNotIn("grid", cls("JA2XYZ", "20m", "PM96").reason)          # VUCC is 6m and up only
+        self.assertEqual(app.status()["awards"]["waz"]["confirmed_count"], 2)
+
+    def test_watch_list(self):
+        app = make_app(None, "<call:6>JA1ABC<band:3>20m<eor>", watch={}, dxcc={})
+        app.action("watch", "add", {"calls": "ja1abc, JE1XYZ"})
+        n = app.engine.classify(app.engine.station("JA1ABC/P", band="20m"))
+        self.assertEqual((n.award, n.color, n.priority), ("watch", "watch", 100))   # beats DXCC, even if worked
+        self.assertEqual(app.engine.classify(app.engine.station("JE1XYZ")).award, "watch")
+        app.action("watch", "remove", {"call": "JE1XYZ"})
+        self.assertIsNone(app.engine.classify(app.engine.station("JE1XYZ")))   # Japan is in the log
+        self.assertEqual(Store(app.store.path).section("watch")["calls"], ["JA1ABC"])
+        with self.assertRaises(ValueError):
+            app.action("watch", "add", {"calls": "73"})
+
+    def test_watch_shared_file(self):
+        f = os.path.join(tempfile.mkdtemp(), "watch.txt")
+        write(f, "W3PHP  # club\n")
+        app = make_app(None, "", watch={"file": f})
+        self.assertEqual(app.engine.classify(app.engine.station("W3PHP")).award, "watch")
+        app.action("watch", "add", {"calls": "K8MRD"})
+        with open(f) as fh:
+            self.assertEqual(fh.read(), "K8MRD\nW3PHP\n")
+
+    def test_cty_wae_and_kg4(self):
+        c = cty()
+        self.assertEqual(c.lookup("IT9ABC"), "Italy")             # Sicily is WAE-only: counts as Italy
+        self.assertEqual(c.lookup("KG4BLR"), "United States")
+        self.assertEqual(c.lookup("KG4AB"), "Guantanamo Bay")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HighlighterShades(unittest.TestCase):
+    def test_kinds_have_lotw_and_other_shades(self):
+        from award_hunter.config import DEFAULTS
+        from award_hunter.engine import Highlighter, lotw_cutoff
+        h = Highlighter({"highlight": dict(DEFAULTS["highlight"])})
+        for k in ("watch", "new", "slot"):
+            self.assertNotEqual(h.colors(True, k), h.colors(False, k), k)
+        self.assertEqual(DEFAULTS["highlight"]["lotw_days"], 183)       # about 6 months
+        self.assertLess(lotw_cutoff(183), lotw_cutoff(30))

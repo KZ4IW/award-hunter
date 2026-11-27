@@ -10,6 +10,8 @@ class Station:
     lotw: bool = False        # uploaded to LoTW recently
     grid: str = ""            # 4-char grid if the message carried one
     dxcc: str = ""            # cty.dat entity name
+    cqz: int = 0              # CQ zone (US: from the FCC state; else cty.dat)
+    pfx: str = ""             # CQ WPX prefix
     band: str = ""
     mode: str = ""
     snr: int = 0
@@ -24,6 +26,7 @@ class Need:
     label: str = field(compare=False)       # e.g. "KS", "W1AW/0 NE", "EM77", "Japan"
     reason: str = field(compare=False)      # human text
     force_lotw: bool = field(default=False, compare=False)
+    color: str = field(default="", compare=False)  # "" = LoTW-based blue; or a [highlight] kind: watch/new/slot
 
 
 @dataclass
@@ -35,6 +38,8 @@ class Context:
     lotw: dict                # call -> last upload date
     cty: object               # data.Cty
     now: object = None        # datetime (UTC), tests may pin it
+    confirmed: list = None    # LoTW-confirmed QSOs (lotw.reduce_record dicts)
+    confirmed_meta: dict = None
 
 
 class Award:
@@ -68,8 +73,9 @@ class Award:
 def registry():
     from .states import WAS, America250
     from .grids import Grids
-    from .dxcc import DXCC
-    reg = {c.key: c for c in (America250, WAS, Grids, DXCC)}
+    from .slots import DXCC, VUCC, WAZ, WPX, LotwWAS
+    from .watch import Watch
+    reg = {c.key: c for c in (America250, WAS, Grids, DXCC, Watch, LotwWAS, WAZ, WPX, VUCC)}
     try:                                       # third-party plugins
         from importlib.metadata import entry_points
         for ep in entry_points(group="award_hunter.plugins"):

@@ -23,7 +23,16 @@ DEFAULTS = {
               "alltxt": True},
     "adif": {"paths": []},
     "highlight": {"enabled": True, "lotw_bg": "#0D47A1", "lotw_fg": "#FFFFFF", "other_bg": "#90CAF9",
-                  "other_fg": "#000000", "lotw_days": 365, "resend_seconds": 300},
+                  "other_fg": "#000000",
+                  # Picked to stay clear of WSJT-X's own decode colors (CQ green, CQ-zone amber, DXCC magenta).
+                  # Each kind has a dark shade for recent LoTW users and a light one for everyone else.
+                  "watch_bg": "#00695C", "watch_fg": "#FFFFFF",      # watch list: deep teal
+                  "watch_other_bg": "#80CBC4", "watch_other_fg": "#000000",
+                  "new_bg": "#E65100", "new_fg": "#FFFFFF",          # new for an award: deep orange
+                  "new_other_bg": "#FFAB91", "new_other_fg": "#000000",
+                  "slot_bg": "#8D6E63", "slot_fg": "#FFFFFF",        # new band slot: brown / tan
+                  "slot_other_bg": "#D7CCC8", "slot_other_fg": "#000000",
+                  "lotw_days": 183, "resend_seconds": 300},
     "notify": {"desktop": True, "ntfy_url": "", "ntfy_token_file": "", "cooldown_seconds": 900,
                "on_needed": True, "on_bandtip": True},
     "bandtips": {"enabled": True, "interval_seconds": 600, "modes": ["FT8", "FT4"]},
@@ -32,7 +41,12 @@ DEFAULTS = {
              "lotw_url": "https://lotw.arrl.org/lotw-user-activity.csv", "auto_refresh": True},
     "web": {"bind": "127.0.0.1", "port": 8073, "token_file": ""},
     "awards": {"america250": {"enabled": True}, "was": {"enabled": False, "since": "1900-01-01"},
-               "grids": {"enabled": False, "watch": []}, "dxcc": {"enabled": False}},
+               "grids": {"enabled": False, "watch": []},
+               "dxcc": {"enabled": False, "confirmed_file": "", "mode_file": ""},
+               "watch": {"enabled": True, "file": ""},
+               "lotw_was": {"enabled": False, "mode_file": ""}, "waz": {"enabled": False, "mode_file": ""},
+               "wpx": {"enabled": False, "mode_file": ""}, "vucc": {"enabled": False, "mode_file": ""}},
+    "lotw": {"confirmed_file": ""},     # default: <state dir>/lotw-confirmed.json
 }
 
 TEMPLATE = """# award-hunter configuration. Every setting is optional; see DESIGN.md section 2.
@@ -76,7 +90,23 @@ enabled = false
 watch = []
 
 [awards.dxcc]
+enabled = false        # new entities; import LoTW confirmations in the page for band slots
+
+[awards.watch]
+enabled = true         # callsigns you add in the page are always highlighted (deep teal)
+
+# These count LoTW confirmations you import in the page (LoTW confirmations card).
+[awards.lotw_was]
 enabled = false
+
+[awards.waz]
+enabled = false
+
+[awards.wpx]
+enabled = false
+
+[awards.vucc]
+enabled = false        # 6 m and up, per band
 """
 
 

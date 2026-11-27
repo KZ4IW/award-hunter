@@ -84,9 +84,17 @@ def lotw_cutoff(days):
 
 
 # ---------------------------------------------------------------- cty.dat (DXCC)
+WAE_PARENT = {"*4U1V": "OE", "*GM/s": "GM", "*IG9": "I", "*IT9": "I", "*JW/b": "JW", "*TA1": "TA"}
+_ALIAS_TAIL = re.compile(r"[\(\[<{~].*$")
+_CQZ = re.compile(r"\((\d+)\)")
+
+
 class Cty:
+    """WSJT-X cty.dat: call -> DXCC entity name and CQ zone (prefix overrides like (4) honored)."""
+
     def __init__(self):
         self.exact, self.prefix, self.entities = {}, {}, set()
+        self.zone = {}             # prefix or "=" + exact call -> CQ zone
 
     @classmethod
     def load(cls, path):
@@ -96,6 +104,7 @@ class Cty:
                 text = fh.read()
         except OSError:
             return c
+        names, zones, wae = {}, {}, []
         for block in text.split(";"):
             block = block.strip()
             if not block:
@@ -106,33 +115,67 @@ class Cty:
                 continue
             name = parts[0].strip()
             primary = parts[7].strip()
-            if primary.startswith("*"):
-                continue                     # WAE/CQ-only entity: not DXCC, falls back to its parent
+            try:
+                cqz = int(parts[1])
+            except ValueError:
+                cqz = 0
+            if primary.startswith("*"):      # WAE/CQ-only entity: not DXCC, counts as its parent
+                parent = WAE_PARENT.get(primary)
+                if parent:
+                    wae.append((parent, cqz, aliases))
+                continue
             c.entities.add(name)
+            names[primary], zones[primary] = name, cqz
             c.prefix.setdefault(primary, name)
-            for a in re.split(r"[,\s]+", aliases):
-                a = re.sub(r"[\(\[<{~].*$", "", a.strip())
-                if not a:
-                    continue
-                if a.startswith("="):
-                    c.exact[a[1:]] = name
-                else:
-                    c.prefix[a] = name
+            c.zone.setdefault(primary, cqz)
+            c._aliases(name, cqz, aliases)
+        for parent, cqz, aliases in wae:
+            if parent in names:
+                c._aliases(names[parent], cqz, aliases)
         return c
 
-    def lookup(self, call):
+    def _aliases(self, name, cqz, aliases):
+        for a in re.split(r"[,\s]+", aliases):
+            a = a.strip()
+            m = _CQZ.search(a)
+            z = int(m.group(1)) if m else cqz
+            a = _ALIAS_TAIL.sub("", a)
+            if not a:
+                continue
+            if a.startswith("="):
+                self.exact[a[1:]] = name
+                self.zone["=" + a[1:]] = z
+            else:
+                self.prefix[a] = name
+                self.zone[a] = z
+
+    def _resolve(self, call):
+        """The cty.dat key that matches: '=CALL' for an exact entry, else the longest prefix."""
         call = call.strip("<>").upper()
         if call in self.exact:
-            return self.exact[call]
+            return "=" + call
         parts = call.split("/")
         if len(parts) > 1:
             short = [p for p in parts if p not in ("P", "M", "MM", "AM", "QRP", "R", "A") and not p.isdigit()]
             call = min(short, key=len) if short else parts[0]
         for n in range(len(call), 0, -1):
-            e = self.prefix.get(call[:n])
-            if e:
-                return e
+            k = call[:n]
+            if k in self.prefix:
+                # KG4 + two letters is Guantanamo Bay; KG4 + one or three letters is an ordinary US call
+                if k == "KG4" and not re.fullmatch(r"KG4[A-Z]{2}", call) and "K" in self.prefix:
+                    return "K"
+                return k
         return None
+
+    def lookup(self, call):
+        k = self._resolve(call)
+        if not k:
+            return None
+        return self.exact[k[1:]] if k.startswith("=") else self.prefix[k]
+
+    def cq_zone(self, call):
+        k = self._resolve(call)
+        return self.zone.get(k, 0) if k else 0
 
 
 # ---------------------------------------------------------------- downloads

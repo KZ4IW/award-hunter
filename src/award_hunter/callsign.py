@@ -52,3 +52,35 @@ def base_call(call):
 
 def is_us(base):
     return bool(US_RE.match(base))
+
+
+# CQ zone by US state (cty.dat puts all of the US in zone 5; zones 3 and 4 cover the west and middle).
+STATE_CQZ = {**{s: 3 for s in "AZ CA ID NV OR UT WA".split()},
+             **{s: 4 for s in "AL AR CO IA IL IN KS KY LA MI MN MO MS MT ND NE NM OK SD TN TX WI WY".split()},
+             **{s: 5 for s in "CT DC DE FL GA MA MD ME NC NH NJ NY OH PA RI SC VA VT WV".split()},
+             "AK": 1, "HI": 31}
+_WPX_DROP = {"P", "M", "MM", "AM", "QRP", "QRPP", "A", "B", "R", "LH", "J", "PM"}
+
+
+def _wpx_base(call):
+    m = re.fullmatch(r"([A-Z0-9]*?[0-9]+)[A-Z]+", call)
+    return m.group(1) if m else None
+
+
+def wpx_prefix(call):
+    """CQ WPX prefix: N8BJQ -> N8, 2E0ABC -> 2E0, W1AW/4 -> W4, KH6/W1ABC -> KH6, F/ON4XX -> F0."""
+    parts = [p for i, p in enumerate((call or "").strip("<>").upper().split("/"))
+             if p and not (i and p in _WPX_DROP)]
+    if not parts:
+        return None
+    if len(parts) == 1:
+        return _wpx_base(parts[0])
+    a, b = parts[0], parts[1]
+    if b.isdigit() and len(b) == 1:                 # W1AW/4: same prefix, new call-area digit
+        p = _wpx_base(a)
+        return re.sub(r"[0-9]+$", b, p) if p else None
+    p = min((a, b), key=len)                        # portable prefix is the shorter part
+    if re.search(r"[0-9]", p):
+        m = re.match(r"([A-Z0-9]*?[0-9]+)", p)
+        return m.group(1) if m else p
+    return p + "0"

@@ -8,7 +8,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import CREDIT, CREDIT_URL, __version__, adif, alltxt, config, data, wsjtx
+from . import CREDIT, CREDIT_URL, __version__, adif, alltxt, config, data, lotw, wsjtx
 from .callsign import band_of_hz, band_of_mhz
 from .engine import Engine
 from .notify import Notifier
@@ -32,6 +32,9 @@ class App:
         self.store = store or Store(os.path.join(config.STATE_DIR, "state.json"))
         self.cache = config.CACHE_DIR
         self.lk = Lookups()
+        cf = os.path.expanduser(cfg.get("lotw", {}).get("confirmed_file", "") or "") or \
+            os.path.join(os.path.dirname(self.store.path), "lotw-confirmed.json")
+        self.confirmations = lotw.Confirmations(cf)
         reg = registry()
         self.plugins = {k: reg[k](v) for k, v in cfg["awards"].items() if v.get("enabled") and k in reg}
         self.notifier = Notifier(cfg, log)
@@ -104,7 +107,8 @@ class App:
 
     def context(self, records):
         return Context(cfg=self.cfg, store=self.store, adif=records, states=self.lk.states, lotw=self.lk.lotw,
-                       cty=self.lk.cty, now=self.now() if callable(self.now) else self.now)
+                       cty=self.lk.cty, now=self.now() if callable(self.now) else self.now,
+                       confirmed=self.confirmations.records, confirmed_meta=self.confirmations.meta)
 
     def maybe_reload(self, force=False):
         sig = []
@@ -290,6 +294,7 @@ class App:
             "bands": self.tipper.result, "bandtip_error": self.tipper.error,
             "bandtip_next": round(self.tipper.next_at - now) if self.tipper.next_at > now else 0,
             "awards": {k: p.panel() for k, p in self.plugins.items()},
+            "lotw": self.confirmations.status(),
             "events": list(self.engine.events)[-40:][::-1],
             "data": {"us_calls": len(self.lk.states), "states_age_days": _r(data.age_days(self.states_path())),
                      "lotw_users": len(self.lk.lotw), "lotw_age_days": _r(data.age_days(self.lotw_path())),
@@ -298,6 +303,23 @@ class App:
             "about": {"version": __version__, "credit": CREDIT, "url": CREDIT_URL},
             "utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%MZ"),
         }
+
+    def import_lotw(self, payload):
+        """Read LoTW confirmations from an uploaded ADIF download; every LoTW award uses them."""
+        if not self.lk.cty or not self.lk.cty.entities:
+            raise ValueError("cty.dat isn't loaded yet, so entities and zones can't be worked out")
+        recs, n = lotw.parse_confirmed(str(payload.get("text", "")), self.lk.cty, self.lk.states)
+        if not n:
+            raise ValueError("That file has no QSOs in it. Use an ADIF (.adi) download.")
+        if not recs:
+            raise ValueError(f"{n} QSOs read, but none confirmed on LoTW. Use LoTW's Download Report with "
+                             "QSL details, or a QRZ logbook download that includes LoTW status.")
+        with self.engine.lock:
+            new = self.confirmations.add(recs, str(payload.get("name", "upload")), replace=bool(payload.get("replace")))
+        self.maybe_reload(force=True)
+        msg = f"{len(recs)} LoTW-confirmed QSOs read ({new} new); {len(self.confirmations.records)} on file."
+        self.engine.event("LoTW import: " + msg)
+        return {"ok": True, "message": msg}
 
     def action(self, key, name, payload):
         p = self.plugins.get(key)

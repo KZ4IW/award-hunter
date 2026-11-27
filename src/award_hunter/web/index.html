@@ -28,6 +28,19 @@
     <p id="bands-empty" class="muted"></p>
   </section>
 
+  <section class="card wide" id="lotw">
+    <h2>LoTW confirmations</h2>
+    <p id="lotw-info" class="muted"></p>
+    <details>
+      <summary>Import a LoTW download</summary>
+      <p class="muted">In LoTW: <b>Your QSOs → Download Report</b>, tick <b>Include QSL details</b>, download, then choose the .adi file here.
+        A QRZ logbook ADIF download works too. Only LoTW confirmations count. One import feeds DXCC, WAS, WAZ, WPX and VUCC.</p>
+      <input type="file" id="lotw-file" accept=".adi,.adif,.txt" aria-label="LoTW ADIF file">
+      <label class="muted"><input type="checkbox" id="lotw-replace"> Replace what's on file instead of adding to it</label>
+    </details>
+    <p id="lotw-msg" class="msg"></p>
+  </section>
+
   <div id="awards"></div>
 
   <section class="card" id="settings">
@@ -57,7 +70,7 @@
 <footer><span id="about">award-hunter · Designed by KZ4IW</span></footer>
 <template id="award-tpl">
   <section class="card wide award">
-    <h2 class="title"></h2>
+    <h2 class="title"><button type="button" class="collapse" aria-expanded="true"><span class="chev" aria-hidden="true">▾</span><span class="label"></span></button></h2>
     <p class="summary muted"></p>
     <div class="w1aw"></div>
     <div class="states"></div>

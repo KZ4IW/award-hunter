@@ -11,7 +11,7 @@ from importlib import resources
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
-MAX_BODY = 8 * 1024 * 1024
+MAX_BODY = 32 * 1024 * 1024        # LoTW ADIF downloads can be large
 
 
 def is_loopback(host):
@@ -73,6 +73,8 @@ def make_handler(app, token):
             try:
                 if m:
                     return self._send(200, app.action(m.group(1), m.group(2), payload))
+                if self.path == "/api/lotw/import":
+                    return self._send(200, app.import_lotw(payload))
                 if self.path == "/api/settings":
                     return self._send(200, app.update_settings(payload))
                 if self.path == "/api/refresh-data":

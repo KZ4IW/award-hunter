@@ -91,6 +91,23 @@ browser.
   other worked-not-credited states dashed with a click. The W1AW/n stations on the air this
   week for states you need are listed. The 2026 schedule is built in; **W1AW schedule** lets
   you import a newer ARRL PDF.
+- **Watch list:** add callsigns you always want highlighted (friends, club members, rare
+  stations). They show teal, ahead of every award, until you remove them.
+- **LoTW confirmations:** choose a LoTW "Download Report" file (with QSL details) or a QRZ
+  logbook ADIF. One import feeds **DXCC, WAS, WAZ, WPX and VUCC**. Only LoTW confirmations
+  count. Re-import now and then; new confirmations are added to what's on file.
+- **DXCC, WAS, WAZ, WPX:** a unit (entity, state, CQ zone, prefix) is needed until it's
+  confirmed on LoTW: **deep orange**. One confirmed on other bands but not the band you're on
+  is a new band slot: **brown**. Like America250, each color has a dark shade for stations that
+  uploaded to LoTW in the last 6 months and a light shade (pale teal, salmon, pale tan) for the rest. Each card switches between units + band slots, new units
+  only, or off. Without an import, a unit stays needed until it's in your log.
+- **VUCC:** per band, 6 m and up: a grid is needed on a band until it's confirmed there.
+- A call you've already logged on the current band isn't highlighted again on that band. When
+  a station is needed for several awards, the page lists all of them.
+- Click a card's title to collapse it.
+
+US stations get their CQ zone from their FCC state (zones 3, 4, 5), not from cty.dat, which
+puts the whole country in zone 5.
 
 When you log a QSO, that station's highlight is cleared straight away. It's also cleared on
 the next start, because award-hunter reads `wsjtx_log.adi`.
@@ -119,7 +136,19 @@ watch = ["DN83", "EM77"]   # empty list = any grid not yet in your log
 
 [awards.dxcc]
 enabled = true
+
+[awards.watch]
+enabled = true        # on by default; the list is edited in the page
+
+[awards.lotw_was]     # also: [awards.waz], [awards.wpx], [awards.vucc]
+enabled = true
 ```
+
+Watch-list and award colors are `watch_bg`/`watch_fg`, `new_bg`/`new_fg` and
+`slot_bg`/`slot_fg` under `[highlight]`. The defaults stay clear of WSJT-X's own decode
+colors. To share the watch list or DXCC confirmations with
+another tool, set `file` under `[awards.watch]`, or `confirmed_file` and `mode_file` under
+`[awards.dxcc]`. The watch file has one callsign per line.
 
 Your callsign and grid come from WSJT-X (My Call / My Grid) unless you set them under
 `[station]`. You can also change them in the **Settings** panel on the page (or click the
@@ -173,7 +202,7 @@ the `award_hunter.plugins` entry point. `DESIGN.md` covers the architecture.
 - Callsign→state comes from the licensee's mailing address in the FCC database, not from
   where the station is operating. A portable or mobile station may count for a different
   state.
-- "LoTW user" means the station uploaded to LoTW within `lotw_days` (365 by default). It
+- "LoTW user" means the station uploaded to LoTW within `lotw_days` (183 days, about 6 months, by default). It
   doesn't guarantee your QSO will be confirmed.
 - PSK Reporter is a free community service. award-hunter queries it at most every 5
   minutes, backs off on errors, and stops querying while you're not decoding. Please keep it

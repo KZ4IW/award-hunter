@@ -1,6 +1,7 @@
 "use strict";
 // award-hunter browser UI: polls /api/status, renders panels, posts edits as JSON.
 const $ = (sel, root = document) => root.querySelector(sel);
+const $all = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 let token = "";
 try { token = localStorage.getItem("ah-token") || ""; } catch (e) { /* storage blocked */ }
 let colors = null;
@@ -37,12 +38,27 @@ function age(sec) {
   return Math.round(sec / 60) + "m";
 }
 
-function callChip(call, lotw) {
+function callChip(call, lotw, kind) {
   const s = el("span", call, "call");
   if (colors) {
-    s.style.background = lotw ? colors.lotw_bg : colors.other_bg;
-    s.style.color = lotw ? colors.lotw_fg : colors.other_fg;
+    let k = lotw ? "lotw" : "other";
+    if (kind && colors[kind + "_bg"]) k = lotw || !colors[kind + "_other_bg"] ? kind : kind + "_other";
+    s.style.background = colors[k + "_bg"];
+    s.style.color = colors[k + "_fg"];
   }
+  return s;
+}
+
+function swatchPair(kind, text) {   // dark = recent LoTW user, light = not
+  const f = document.createDocumentFragment();
+  f.append(swatch(kind, text + ", LoTW user"));
+  if (colors && colors[kind + "_other_bg"]) f.append(" ", swatch(kind + "_other", "not LoTW"));
+  return f;
+}
+
+function swatch(kind, text) {
+  const s = el("span", text, "call swatch");
+  if (colors && colors[kind + "_bg"]) { s.style.background = colors[kind + "_bg"]; s.style.color = colors[kind + "_fg"]; }
   return s;
 }
 
@@ -52,7 +68,7 @@ function renderHeard(rows) {
   const now = Date.now() / 1000;
   for (const r of rows) {
     const tr = el("tr");
-    const c = el("td"); c.append(callChip(r.call, r.lotw)); tr.append(c);
+    const c = el("td"); c.append(callChip(r.call, r.lotw, r.color)); tr.append(c);
     tr.append(el("td", r.label + " — " + r.reason));
     tr.append(el("td", r.lotw ? "yes" : "no"));
     tr.append(el("td", r.band || "?"));
@@ -107,33 +123,87 @@ async function act(key, name, body, p) {
     const r = await api(`/api/awards/${key}/${name}`, body);
     if (r.message) msg(p, r.message, true);
     refresh();
-  } catch (e) { msg(p, e.message, false); }
+    return r;
+  } catch (e) { msg(p, e.message, false); throw e; }
+}
+
+function buildWatch(key, p) {
+  const f = el("form", null, "inline");
+  f.autocomplete = "off";
+  const inp = el("input");
+  inp.placeholder = "W1ABC K2XYZ";
+  inp.spellcheck = false;
+  inp.setAttribute("aria-label", "Callsigns to watch");
+  const b = el("button", "Add"); b.type = "submit";
+  f.append(inp, b);
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    act(key, "add", { calls: inp.value }, p).then(() => { inp.value = ""; }, () => {});
+  });
+  const list = el("div", null, "watchlist");
+  $(".summary", p).after(f, list);
+}
+
+const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+function buildSlots(key, p, a) {
+  const box = el("div", null, "dxccbox");
+  const modes = el("div", null, "seg");
+  modes.setAttribute("role", "group");
+  modes.setAttribute("aria-label", a.title + " highlight mode");
+  const opts = a.per_band_only ? [["both", "On"], ["off", "Off"]]
+    : [["both", cap(a.units) + " + band slots"], ["entity", "New " + a.units + " only"], ["off", "Off"]];
+  for (const [m, label] of opts) {
+    const b = el("button", label); b.type = "button"; b.dataset.mode = m;
+    b.addEventListener("click", () => act(key, "mode", { mode: m }, p).catch(() => {}));
+    modes.append(b);
+  }
+  const legend = el("p", null, "legend");
+  const tbl = el("table", null, "dxbands");
+  box.append(modes, legend, tbl);
+  $(".summary", p).after(box);
 }
 
 function buildAward(key, a) {
   const p = $("#award-tpl").content.firstElementChild.cloneNode(true);
   $("#awards").append(p);
+  if (a.kind === "watch") buildWatch(key, p);
+  if (a.kind === "slots") buildSlots(key, p, a);
   if (a.kind !== "states") {
     for (const sel of [".states", ".hint", ".credits", ".schedule", ".w1aw"]) $(sel, p).remove();
   } else {
     $(".do-credits", p).addEventListener("click", () =>
-      act(key, "credits", { text: $("textarea", p).value }, p));
+      act(key, "credits", { text: $("textarea", p).value }, p).catch(() => {}));
     if (a.upcoming === undefined) $(".schedule", p).remove();
     else $(".pdf", p).addEventListener("change", (ev) => {
       const f = ev.target.files[0];
       if (!f) return;
       const rd = new FileReader();
-      rd.onload = () => act(key, "schedule_pdf", { data: rd.result.split(",")[1] }, p);
+      rd.onload = () => act(key, "schedule_pdf", { data: rd.result.split(",")[1] }, p).catch(() => {});
       rd.readAsDataURL(f);
     });
   }
+  const btn = $(".collapse", p);
+  const setCollapsed = (on) => {
+    p.classList.toggle("collapsed", on);
+    btn.setAttribute("aria-expanded", String(!on));
+    btn.title = on ? "Show" : "Hide";
+  };
+  let saved = false;
+  try { saved = localStorage.getItem("ah-collapsed-" + key) === "1"; } catch (e) { /* storage blocked */ }
+  setCollapsed(saved);
+  btn.addEventListener("click", () => {
+    const on = !p.classList.contains("collapsed");
+    setCollapsed(on);
+    try { localStorage.setItem("ah-collapsed-" + key, on ? "1" : "0"); } catch (e) { /* ignore */ }
+  });
   panels[key] = p;
   return p;
 }
 
 function renderAward(key, a) {
   const p = panels[key] || buildAward(key, a);
-  $(".title", p).textContent = a.title;
+  $(".title .label", p).textContent = a.title;
   let summary = "";
   if (a.kind === "states") {
     summary = a.ended ? "Event ended." : `${a.needed_count} still needed.`;
@@ -146,7 +216,7 @@ function renderAward(key, a) {
         : s.needed ? " — needed (click: worked, awaiting credit)" : " — have it (click: needed)");
       if (s.pending) b.className = "pending";
       else if (s.needed) b.className = "needed";
-      b.addEventListener("click", () => act(key, "cycle", { state: s.code }, p));
+      b.addEventListener("click", () => act(key, "cycle", { state: s.code }, p).catch(() => {}));
       box.append(b);
     }
     const w = $(".w1aw", p);
@@ -172,6 +242,46 @@ function renderAward(key, a) {
         tr.append(el("td", u.state), el("td", u.call), el("td", `${u.start} – ${u.end}${u.on_now ? " (on now)" : ""}`));
         up.append(tr);
       }
+    }
+  } else if (a.kind === "watch") {
+    summary = a.items.length ? `${a.items.length} watched. Always highlighted while you hear them.`
+      : "Add callsigns you always want highlighted: friends, club members, rare stations.";
+    if (a.shared_file) summary += " Shared with the ft8q watch command.";
+    const list = $(".watchlist", p);
+    const sig = a.items.join(" ") + "|" + (colors ? colors.watch_bg : "");
+    if (list.dataset.sig !== sig) {     // redraw only on change, so a click on × isn't lost mid-poll
+      list.dataset.sig = sig;
+      list.replaceChildren();
+      for (const c of a.items) {
+        const w = el("span", null, "watchitem");
+        const x = el("button", "×", "rm"); x.type = "button";
+        x.title = "Stop watching " + c; x.setAttribute("aria-label", "Remove " + c);
+        x.addEventListener("click", () => act(key, "remove", { call: c }, p).catch(() => {}));
+        w.append(callChip(c, true, "watch"), x);
+        list.append(w);
+      }
+    }
+  } else if (a.kind === "slots") {
+    const of = a.total ? ` of ${a.total}` : "";
+    const where = a.applies_to ? ` (${a.applies_to[0]} and up, per band)` : "";
+    summary = a.confirmed_count === null
+      ? `${a.worked_count}${of} ${a.units} in your log${where}. Import LoTW confirmations to count confirmed ${a.units}` +
+        (a.per_band_only ? "." : " and band slots.")
+      : `${a.confirmed_count}${of} ${a.units} confirmed on LoTW${where}.`;
+    for (const b of $all(".seg button", p)) b.classList.toggle("on", b.dataset.mode === a.mode);
+    const lg = $(".legend", p);
+    if (a.mode === "off") lg.replaceChildren(el("span", "No " + a.title + " highlights.", "muted"));
+    else {
+      lg.replaceChildren(swatchPair("new", a.per_band_only ? "new " + a.unit + " on this band" : "new " + a.unit));
+      if (!a.per_band_only && a.mode === "both" && a.confirmed_count !== null) lg.append("  ", swatchPair("slot", "new band slot"));
+    }
+    const tbl = $(".dxbands", p);
+    tbl.replaceChildren();
+    if (a.bands.length) {
+      const h = el("tr"), r = el("tr");
+      h.append(el("th", "Band")); r.append(el("th", a.confirmed_count === null ? "Worked" : "Confirmed"));
+      for (const b of a.bands) { h.append(el("th", b.band)); r.append(el("td", String(b.count))); }
+      tbl.append(h, r);
     }
   } else {
     summary = (a.items && a.items.length ? "Watching: " + a.items.join(" ") + ". " : "") +
@@ -257,6 +367,34 @@ function renderStatus(s) {
   }
 }
 
+function renderLotw(l) {
+  const box = $("#lotw-info");
+  if (!l || !l.records) {
+    box.textContent = "Nothing imported yet. DXCC, WAS, WAZ, WPX and VUCC count what's in your log until you import.";
+    return;
+  }
+  box.textContent = `${l.records} confirmed QSOs on file, imported ${l.imported} from ${l.source}. ` +
+    "Re-import now and then to pick up new confirmations.";
+}
+
+const lotwFile = $("#lotw-file");
+lotwFile.addEventListener("change", (ev) => {
+  const fl = ev.target.files[0];
+  const m = $("#lotw-msg");
+  if (!fl) return;
+  m.textContent = "Reading " + fl.name + "…"; m.className = "msg ok";
+  const rd = new FileReader();
+  rd.onload = async () => {
+    try {
+      const r = await api("/api/lotw/import", { text: rd.result, name: fl.name, replace: $("#lotw-replace").checked });
+      m.textContent = r.message; m.className = "msg ok";
+      refresh();
+    } catch (e) { m.textContent = e.message; m.className = "msg err"; }
+    lotwFile.value = "";
+  };
+  rd.readAsText(fl);
+});
+
 async function refresh() {
   try {
     const s = await api("/api/status");
@@ -267,6 +405,7 @@ async function refresh() {
     renderHeard(s.heard);
     renderBands(s);
     for (const [k, a] of Object.entries(s.awards)) renderAward(k, a);
+    renderLotw(s.lotw);
   } catch (e) {
     const w = $("#wsjtx");
     w.textContent = "daemon unreachable";
