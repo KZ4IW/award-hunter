@@ -252,7 +252,7 @@ function renderAward(key, a) {
     if (list.dataset.sig !== sig) {
       list.dataset.sig = sig;
       list.replaceChildren(...a.items.map((c) => callChip(c, true, "alert")));
-      if (a.items.length) list.append(el("span", " Change the list with potalert-add / potalert-remove.", "muted"));
+      if (a.items.length) list.append(el("span", " To change it, edit the file set under [awards.alerts] in the config.", "muted"));
     }
   } else if (a.kind === "watch") {
     summary = a.items.length ? `${a.items.length} watched. Always highlighted while you hear them.`
